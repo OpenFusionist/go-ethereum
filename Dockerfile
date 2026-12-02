@@ -14,12 +14,15 @@ COPY go.sum /go-ethereum/
 RUN cd /go-ethereum && go mod download
 
 ADD . /go-ethereum
-RUN cd /go-ethereum && go run build/ci.go install -static ./cmd/geth
+ARG COMMIT
+RUN cd /go-ethereum && go run build/ci.go install -static -git-commit="$COMMIT" ./cmd/geth
 
 # Pull Geth into a second stage deploy alpine container
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
-RUN apk add --no-cache ca-certificates
+# Enforce the security floors even when the pinned base image predates the fixes.
+RUN apk add --no-cache --upgrade ca-certificates 'zlib>=1.4-r0' \
+    'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'busybox>=1.37.0-r32'
 COPY --from=builder /go-ethereum/build/bin/geth /usr/local/bin/
 
 EXPOSE 8545 8546 30303 30303/udp
